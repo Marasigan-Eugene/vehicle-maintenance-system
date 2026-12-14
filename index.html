@@ -1,0 +1,72 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="description" content="Vehicle Maintenance Management System">
+  <title>VMMS | Vehicle Maintenance</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Manrope:wght@600;700;800&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <div id="authView" class="auth-shell">
+    <section class="auth-card">
+      <div class="brand-mark">V</div><p class="eyebrow">FLEET OPERATIONS</p><h1>Vehicle Maintenance<br>Management System</h1>
+      <p class="muted">Sign in to manage vehicles, service records and maintenance schedules.</p>
+      <form id="loginForm" class="stack">
+        <label>Email address<input id="loginEmail" type="email" autocomplete="username" required placeholder="name@company.com"></label>
+        <label>Password<input id="loginPassword" type="password" autocomplete="current-password" required placeholder="Enter your password"></label>
+        <button class="primary" type="submit">Sign in</button>
+      </form>
+      <p id="authMessage" class="message" role="status"></p>
+      <p class="tiny muted">Employee accounts are created by the system administrator.</p>
+    </section>
+  </div>
+
+  <div id="appView" class="app-shell hidden">
+    <aside class="sidebar">
+      <div class="brand"><div class="brand-mark small">V</div><div><strong>VMMS</strong><span>Fleet management</span></div></div>
+      <nav id="mainNav">
+        <button class="nav-link active" data-page="dashboard">▦ <span>Dashboard</span></button>
+        <button class="nav-link" data-page="vehicles">▣ <span>Vehicle inventory</span></button>
+        <button class="nav-link" data-page="maintenance">⚒ <span>Maintenance records</span></button>
+        <button class="nav-link" data-page="notifications">♧ <span>Notifications</span><b id="alertCount" class="nav-count">0</b></button>
+      </nav>
+      <div class="sidebar-bottom"><div class="user-mini"><div class="avatar" id="userInitial">U</div><div><strong id="userName">Employee</strong><span id="userRole">Employee</span></div></div><button id="logoutBtn" class="logout">↪ Sign out</button></div>
+    </aside>
+    <main class="main-content">
+      <header class="topbar"><div><p class="eyebrow">FLEET OPERATIONS / <span id="breadcrumb">OVERVIEW</span></p><h2 id="pageTitle">Dashboard</h2></div><div class="top-actions"><span class="live-dot">● Connected</span><button class="icon-btn" id="refreshBtn" title="Refresh data">↻</button><span id="todayLabel" class="today"></span></div></header>
+      <div id="globalMessage" class="global-message" role="status"></div>
+      <section id="dashboardPage" class="page">
+        <div class="welcome-row"><div><h3>Fleet overview</h3><p class="muted">Monitor vehicle availability and upcoming maintenance.</p></div><button class="primary" data-open-vehicle>＋ Add vehicle</button></div>
+        <div class="stats-grid">
+          <article class="stat-card"><span class="stat-icon blue">▣</span><span class="stat-label">Total vehicles</span><strong id="totalVehicles">—</strong><small>Registered in the system</small></article>
+          <article class="stat-card"><span class="stat-icon green">✓</span><span class="stat-label">Operational</span><strong id="operationalVehicles">—</strong><small>Available for use</small></article>
+          <article class="stat-card"><span class="stat-icon amber">⚒</span><span class="stat-label">Under maintenance</span><strong id="maintenanceVehicles">—</strong><small>Currently being serviced</small></article>
+          <article class="stat-card"><span class="stat-icon red">!</span><span class="stat-label">Due / overdue</span><strong id="dueVehicles">—</strong><small>Needs attention</small></article>
+        </div>
+        <div class="content-grid"><article class="panel"><div class="panel-heading"><div><h3>Maintenance attention</h3><p class="muted">Vehicles with upcoming or overdue schedules</p></div><button class="text-btn" data-go="notifications">View all →</button></div><div id="dashboardAlerts" class="table-wrap"><p class="empty">Loading maintenance alerts…</p></div></article>
+        <article class="panel"><div class="panel-heading"><div><h3>Recently added vehicles</h3><p class="muted">Latest inventory entries</p></div></div><div id="recentVehicles" class="recent-list"><p class="empty">Loading vehicles…</p></div></article></div>
+      </section>
+      <section id="vehiclesPage" class="page hidden"><div class="section-toolbar"><div><h3>Vehicle inventory</h3><p class="muted">Register and maintain your fleet information.</p></div><button class="primary" data-open-vehicle>＋ Add vehicle</button></div><div class="panel"><div class="filter-row"><input id="vehicleSearch" type="search" placeholder="Search name, plate, brand or model…"><select id="vehicleStatusFilter"><option value="">All statuses</option><option>Operational</option><option>Under Maintenance</option><option>Non-operational</option></select></div><div id="vehicleTable" class="table-wrap"></div></div></section>
+      <section id="maintenancePage" class="page hidden"><div class="section-toolbar"><div><h3>Maintenance records</h3><p class="muted">Track PMS, repairs, parts and service expenses.</p></div><button class="primary" data-open-maintenance>＋ Add record</button></div><div class="panel"><div class="filter-row"><input id="maintenanceSearch" type="search" placeholder="Search vehicle or service…"></div><div id="maintenanceTable" class="table-wrap"></div></div></section>
+      <section id="notificationsPage" class="page hidden"><div class="section-toolbar"><div><h3>Maintenance notifications</h3><p class="muted">Upcoming schedules and overdue maintenance.</p></div><button class="secondary" id="markReadBtn">Mark visible as read</button></div><div id="notificationList" class="notification-list"></div></section>
+    </main>
+  </div>
+
+  <dialog id="vehicleDialog" class="modal"><form id="vehicleForm" class="modal-card"><div class="modal-heading"><div><p class="eyebrow">FLEET INVENTORY</p><h3 id="vehicleDialogTitle">Register vehicle</h3></div><button type="button" class="close-btn" data-close="vehicleDialog">×</button></div><input type="hidden" id="vehicleId"><div class="form-grid">
+    <label>Vehicle name *<input id="vName" required placeholder="e.g. Service Vehicle 01"></label><label>Plate number *<input id="vPlate" required placeholder="ABC 1234"></label>
+    <label>Brand *<input id="vBrand" required placeholder="Toyota"></label><label>Model *<input id="vModel" required placeholder="Vios"></label>
+    <label>Year *<input id="vYear" type="number" min="1950" max="2100" required></label><label>Date acquired<input id="vAcquired" type="date"></label>
+    <label>Acquisition cost (₱)<input id="vCost" type="number" min="0" step="0.01"></label><label>Current mileage (km)<input id="vMileage" type="number" min="0" step="1" value="0"></label>
+    <label>Vehicle status<select id="vStatus"><option>Operational</option><option>Under Maintenance</option><option>Non-operational</option></select></label>
+    <label>Last PMS date<input id="vLastPms" type="date"></label><label>Next PMS due date<input id="vNextPms" type="date"></label><label>PMS interval (months)<select id="vInterval"><option value="3">Every 3 months</option><option value="6">Every 6 months</option><option value="12">Every 12 months</option><option value="0">Set dates manually</option></select></label>
+    <label class="full">Remarks<textarea id="vRemarks" rows="2" placeholder="Additional vehicle information"></textarea></label>
+  </div><p class="form-hint">Use the vehicle manufacturer's guidance or your organization's maintenance policy to set service intervals.</p><div class="modal-actions"><button type="button" class="secondary" data-close="vehicleDialog">Cancel</button><button class="primary" type="submit">Save vehicle</button></div></form></dialog>
+
+  <dialog id="maintenanceDialog" class="modal"><form id="maintenanceForm" class="modal-card"><div class="modal-heading"><div><p class="eyebrow">SERVICE LOG</p><h3>Add maintenance record</h3></div><button type="button" class="close-btn" data-close="maintenanceDialog">×</button></div><div class="form-grid">
+    <label class="full">Vehicle *<select id="mVehicle" required><option value="">Select vehicle</option></select></label><label>Date of service *<input id="mDate" type="date" required></label><label>Maintenance type *<select id="mType" required><option>Preventive Maintenance (PMS)</option><option>Corrective Repair</option><option>Inspection</option><option>Other</option></select></label>
+    <label class="full">Problem / service description *<textarea id="mDescription" rows="2" required placeholder="Describe the issue or service performed"></textarea></label><label class="full">Work performed<textarea id="mWork" rows="2"></textarea></label><label>Parts replaced<input id="mParts" placeholder="Oil filter, brake pads…"></label><label>Service provider / mechanic<input id="mProvider"></label><label>Cost (₱)<input id="mCost" type="number" min="0" step="0.01" value="0"></label><label>Odometer (km)<input id="mMileage" type="number" min="0" step="1"></label><label>Next maintenance due<input id="mNextDue" type="date"></label><label>Record status<select id="mStatus"><option>Completed</option><option>Pending</option><option>In Progress</option></select></label><label class="full">Remarks<textarea id="mRemarks" rows="2"></textarea></label>
+  </div><p class="form-hint">A completed PMS record updates the vehicle's last PMS date. Enter the next due date when known.</p><div class="modal-actions"><button type="button" class="secondary" data-close="maintenanceDialog">Cancel</button><button class="primary" type="submit">Save record</button></div></form></dialog>
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script><script src="config.js"></script><script src="app.js"></script>
+</body></html>
