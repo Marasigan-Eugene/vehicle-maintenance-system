@@ -1,3 +1,4 @@
+
 <!doctype html>
 <html lang="en">
 <head>
@@ -30,7 +31,9 @@
         <button class="nav-link active" data-page="dashboard">▦ <span>Dashboard</span></button>
         <button class="nav-link" data-page="vehicles">▣ <span>Vehicle inventory</span></button>
         <button class="nav-link" data-page="maintenance">⚒ <span>Maintenance records</span></button>
+        <button class="nav-link" data-page="incidents">⚠ <span>Incident history</span></button>
         <button class="nav-link" data-page="notifications">♧ <span>Notifications</span><b id="alertCount" class="nav-count">0</b></button>
+        <button class="nav-link" data-page="reports">▤ <span>Reports & export</span></button>
       </nav>
       <div class="sidebar-bottom"><div class="user-mini"><div class="avatar" id="userInitial">U</div><div><strong id="userName">Employee</strong><span id="userRole">Employee</span></div></div><button id="logoutBtn" class="logout">↪ Sign out</button></div>
     </aside>
@@ -48,9 +51,16 @@
         <div class="content-grid"><article class="panel"><div class="panel-heading"><div><h3>Maintenance attention</h3><p class="muted">Vehicles with upcoming or overdue schedules</p></div><button class="text-btn" data-go="notifications">View all →</button></div><div id="dashboardAlerts" class="table-wrap"><p class="empty">Loading maintenance alerts…</p></div></article>
         <article class="panel"><div class="panel-heading"><div><h3>Recently added vehicles</h3><p class="muted">Latest inventory entries</p></div></div><div id="recentVehicles" class="recent-list"><p class="empty">Loading vehicles…</p></div></article></div>
       </section>
+
       <section id="vehiclesPage" class="page hidden"><div class="section-toolbar"><div><h3>Vehicle inventory</h3><p class="muted">Register and maintain your fleet information.</p></div><button class="primary" data-open-vehicle>＋ Add vehicle</button></div><div class="panel"><div class="filter-row"><input id="vehicleSearch" type="search" placeholder="Search name, plate, brand or model…"><select id="vehicleStatusFilter"><option value="">All statuses</option><option>Operational</option><option>Under Maintenance</option><option>Non-operational</option></select></div><div id="vehicleTable" class="table-wrap"></div></div></section>
+
       <section id="maintenancePage" class="page hidden"><div class="section-toolbar"><div><h3>Maintenance records</h3><p class="muted">Track PMS, repairs, parts and service expenses.</p></div><button class="primary" data-open-maintenance>＋ Add record</button></div><div class="panel"><div class="filter-row"><input id="maintenanceSearch" type="search" placeholder="Search vehicle or service…"></div><div id="maintenanceTable" class="table-wrap"></div></div></section>
+
+      <section id="incidentsPage" class="page hidden"><div class="section-toolbar"><div><h3>Incident history</h3><p class="muted">Record accidents, breakdowns, damage and other vehicle incidents.</p></div><button class="primary" data-open-incident>＋ Report incident</button></div><div class="panel"><div class="filter-row"><input id="incidentSearch" type="search" placeholder="Search vehicle, incident type or location…"><select id="incidentStatusFilter"><option value="">All incident statuses</option><option>Reported</option><option>Under Investigation</option><option>Resolved</option></select></div><div id="incidentTable" class="table-wrap"></div></div></section>
+
       <section id="notificationsPage" class="page hidden"><div class="section-toolbar"><div><h3>Maintenance notifications</h3><p class="muted">Upcoming schedules and overdue maintenance.</p></div><button class="secondary" id="markReadBtn">Mark visible as read</button></div><div id="notificationList" class="notification-list"></div></section>
+
+      <section id="reportsPage" class="page hidden"><div class="section-toolbar"><div><h3>Reports & export</h3><p class="muted">Download the latest system data as one Excel workbook.</p></div></div><div class="panel report-panel"><div class="report-icon">▤</div><div><h3>Complete VMMS Excel report</h3><p class="muted">The workbook contains separate worksheets for dashboard summary, vehicle inventory, registration monitoring, maintenance history, incident history, maintenance expenses and notifications.</p><button id="exportExcelBtn" class="primary">↓ Export Excel workbook (.xlsx)</button><p id="exportMessage" class="message" role="status"></p></div></div></section>
     </main>
   </div>
 
@@ -61,6 +71,9 @@
     <label>Acquisition cost (₱)<input id="vCost" type="number" min="0" step="0.01"></label><label>Current mileage (km)<input id="vMileage" type="number" min="0" step="1" value="0"></label>
     <label>Vehicle status<select id="vStatus"><option>Operational</option><option>Under Maintenance</option><option>Non-operational</option></select></label>
     <label>Last PMS date<input id="vLastPms" type="date"></label><label>Next PMS due date<input id="vNextPms" type="date"></label><label>PMS interval (months)<select id="vInterval"><option value="3">Every 3 months</option><option value="6">Every 6 months</option><option value="12">Every 12 months</option><option value="0">Set dates manually</option></select></label>
+    <div class="form-section full">Vehicle registration details</div>
+    <label>Registration number<input id="vRegNumber" placeholder="Registration / OR number"></label><label>Registration date<input id="vRegDate" type="date"></label>
+    <label>Registration expiration date<input id="vRegExpiry" type="date"></label><label>Registration renewal date<input id="vRegRenewal" type="date"></label>
     <label class="full">Remarks<textarea id="vRemarks" rows="2" placeholder="Additional vehicle information"></textarea></label>
   </div><p class="form-hint">Use the vehicle manufacturer's guidance or your organization's maintenance policy to set service intervals.</p><div class="modal-actions"><button type="button" class="secondary" data-close="vehicleDialog">Cancel</button><button class="primary" type="submit">Save vehicle</button></div></form></dialog>
 
@@ -68,5 +81,19 @@
     <label class="full">Vehicle *<select id="mVehicle" required><option value="">Select vehicle</option></select></label><label>Date of service *<input id="mDate" type="date" required></label><label>Maintenance type *<select id="mType" required><option>Preventive Maintenance (PMS)</option><option>Corrective Repair</option><option>Inspection</option><option>Other</option></select></label>
     <label class="full">Problem / service description *<textarea id="mDescription" rows="2" required placeholder="Describe the issue or service performed"></textarea></label><label class="full">Work performed<textarea id="mWork" rows="2"></textarea></label><label>Parts replaced<input id="mParts" placeholder="Oil filter, brake pads…"></label><label>Service provider / mechanic<input id="mProvider"></label><label>Cost (₱)<input id="mCost" type="number" min="0" step="0.01" value="0"></label><label>Odometer (km)<input id="mMileage" type="number" min="0" step="1"></label><label>Next maintenance due<input id="mNextDue" type="date"></label><label>Record status<select id="mStatus"><option>Completed</option><option>Pending</option><option>In Progress</option></select></label><label class="full">Remarks<textarea id="mRemarks" rows="2"></textarea></label>
   </div><p class="form-hint">A completed PMS record updates the vehicle's last PMS date. Enter the next due date when known.</p><div class="modal-actions"><button type="button" class="secondary" data-close="maintenanceDialog">Cancel</button><button class="primary" type="submit">Save record</button></div></form></dialog>
-  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script><script src="config.js"></script><script src="app.js"></script>
+
+  <dialog id="incidentDialog" class="modal"><form id="incidentForm" class="modal-card"><div class="modal-heading"><div><p class="eyebrow">VEHICLE INCIDENT</p><h3 id="incidentDialogTitle">Report incident</h3></div><button type="button" class="close-btn" data-close="incidentDialog">×</button></div><input type="hidden" id="incidentId"><div class="form-grid">
+    <label class="full">Vehicle *<select id="iVehicle" required><option value="">Select vehicle</option></select></label>
+    <label>Incident date *<input id="iDate" type="date" required></label><label>Incident type *<select id="iType" required><option value="">Select type</option><option>Accident / Collision</option><option>Breakdown</option><option>Mechanical Failure</option><option>Electrical Failure</option><option>Damage</option><option>Lost / Stolen</option><option>Other</option></select></label>
+    <label class="full">Location<input id="iLocation" placeholder="Incident location"></label>
+    <label class="full">Description *<textarea id="iDescription" rows="2" required placeholder="Describe what happened"></textarea></label>
+    <label class="full">Damage report<textarea id="iDamage" rows="2" placeholder="Describe visible damage or affected components"></textarea></label>
+    <label class="full">Action taken<textarea id="iAction" rows="2" placeholder="Immediate action, repair or investigation"></textarea></label>
+    <label>Estimated cost (₱)<input id="iEstimatedCost" type="number" min="0" step="0.01" value="0"></label><label>Actual cost (₱)<input id="iActualCost" type="number" min="0" step="0.01" value="0"></label>
+    <label>Incident status<select id="iStatus"><option>Reported</option><option>Under Investigation</option><option>Resolved</option></select></label><label>Remarks<input id="iRemarks" placeholder="Additional notes"></label>
+  </div><div class="modal-actions"><button type="button" class="secondary" data-close="incidentDialog">Cancel</button><button class="primary" type="submit">Save incident</button></div></form></dialog>
+
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
+  <script src="config.js"></script><script src="app.js"></script>
 </body></html>
