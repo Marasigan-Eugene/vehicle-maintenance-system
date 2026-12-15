@@ -76,6 +76,25 @@
     <div class="form-section full">Vehicle registration details</div>
     <label>Registration number<input id="vRegNumber" placeholder="Registration / OR number"></label><label>Registration date<input id="vRegDate" type="date"></label>
     <label>Registration expiration date<input id="vRegExpiry" type="date"></label><label>Registration renewal date<input id="vRegRenewal" type="date"></label>
+    <div class="form-section full">OR / CR scanned copies</div>
+    <p class="form-hint full document-intro">Upload the vehicle's Official Receipt (OR) and Certificate of Registration (CR). PDF only, maximum 10 MB per file. Save the vehicle first before uploading documents.</p>
+    <div class="document-upload-grid full">
+      <section class="document-upload-card">
+        <div class="document-card-heading"><strong>Official Receipt (OR)</strong><span class="document-tag">PDF</span></div>
+        <input id="orFile" type="file" accept=".pdf,application/pdf" aria-label="Choose OR PDF">
+        <button type="button" class="secondary document-upload-button" data-upload-document="OR">Upload / Replace OR</button>
+        <div id="orDocStatus" class="document-status">No OR uploaded</div>
+        <div id="orDocActions" class="document-actions"></div>
+      </section>
+      <section class="document-upload-card">
+        <div class="document-card-heading"><strong>Certificate of Registration (CR)</strong><span class="document-tag">PDF</span></div>
+        <input id="crFile" type="file" accept=".pdf,application/pdf" aria-label="Choose CR PDF">
+        <button type="button" class="secondary document-upload-button" data-upload-document="CR">Upload / Replace CR</button>
+        <div id="crDocStatus" class="document-status">No CR uploaded</div>
+        <div id="crDocActions" class="document-actions"></div>
+      </section>
+    </div>
+    <p id="documentMessage" class="message full" role="status"></p>
     <label class="full">Remarks<textarea id="vRemarks" rows="2" placeholder="Additional vehicle information"></textarea></label>
   </div><p class="form-hint">Use the vehicle manufacturer's guidance or your organization's maintenance policy to set service intervals.</p><div class="modal-actions"><button type="button" class="secondary" data-close="vehicleDialog">Cancel</button><button class="primary" type="submit">Save vehicle</button></div></form></dialog>
 
