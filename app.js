@@ -3,7 +3,9 @@
   const configured = cfg.SUPABASE_URL && !cfg.SUPABASE_URL.includes('YOUR-PROJECT') && cfg.SUPABASE_ANON_KEY && !cfg.SUPABASE_ANON_KEY.includes('YOUR_');
   const $ = id => document.getElementById(id);
   const today = new Date(); today.setHours(0,0,0,0);
-  let db = null, currentUser = null, profile = null, vehicles = [], records = [], notices = [], incidents = [], offices = [];
+  let db = null, currentUser = null, profile = null, vehicles = [], records = [], notices = [], incidents = [], offices = [], vehicleDocuments = [];
+  const DOCUMENT_BUCKET = 'vehicle-documents';
+  const MAX_DOCUMENT_SIZE = 10 * 1024 * 1024;
   const money = n => new Intl.NumberFormat('en-PH',{style:'currency',currency:'PHP',maximumFractionDigits:2}).format(Number(n||0));
   const dateFmt = d => d ? new Date(`${d}T00:00:00`).toLocaleDateString('en-PH',{year:'numeric',month:'short',day:'numeric'}) : '—';
   const esc = s => String(s ?? '').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -14,16 +16,17 @@
   function showAuth(){ $('appView').classList.add('hidden'); $('authView').classList.remove('hidden'); }
   async function loadProfile(){ const {data,error}=await db.from('profiles').select('*').eq('id',currentUser.id).single(); if(error) throw error; profile=data; }
   async function loadData(){
-    const [v,r,n,i,o]=await Promise.all([
+    const [v,r,n,i,o,d]=await Promise.all([
       db.from('vehicles').select('*').order('created_at',{ascending:false}),
       db.from('maintenance_records').select('*, vehicles(vehicle_name,plate_number)').order('service_date',{ascending:false}),
       db.from('notifications').select('*').order('created_at',{ascending:false}),
       db.from('incident_records').select('*, vehicles(vehicle_name,plate_number)').order('incident_date',{ascending:false}),
-      db.from('offices').select('id,name').order('name',{ascending:true})
+      db.from('offices').select('id,name').order('name',{ascending:true}),
+      db.from('vehicle_documents').select('*').order('uploaded_at',{ascending:false})
     ]);
-    if(v.error)throw v.error;if(r.error)throw r.error;if(n.error)throw n.error;if(o.error)throw o.error;
+    if(v.error)throw v.error;if(r.error)throw r.error;if(n.error)throw n.error;if(o.error)throw o.error;if(d.error)throw d.error;
     if(i.error && i.error.code!=='42P01')throw i.error;
-    vehicles=v.data||[];records=r.data||[];notices=n.data||[];incidents=i.data||[];offices=(o.data||[]).sort((a,b)=>Number((a.name.match(/\d+/)||[0])[0])-Number((b.name.match(/\d+/)||[0])[0]));renderAll();
+    vehicles=v.data||[];records=r.data||[];notices=n.data||[];incidents=i.data||[];vehicleDocuments=d.data||[];offices=(o.data||[]).sort((a,b)=>Number((a.name.match(/\d+/)||[0])[0])-Number((b.name.match(/\d+/)||[0])[0]));renderAll();
   }
   function renderAll(){ renderDashboard();renderVehicles();renderMaintenance();renderIncidents();renderNotifications();populateVehicleSelect(); }
   function renderDashboard(){
@@ -110,11 +113,75 @@
     try{await loadProfile();showApp();await loadData();}catch(err){flash(err.message,true);}
   }
   async function logout(){await db.auth.signOut();currentUser=null;profile=null;showAuth();}
+  function canManageDocuments(){return ['admin','employee'].includes(String(profile?.role||'').toLowerCase());}
+  function formatFileSize(bytes){
+    const n=Number(bytes||0);if(n<1024)return `${n} B`;if(n<1024*1024)return `${(n/1024).toFixed(1)} KB`;return `${(n/(1024*1024)).toFixed(2)} MB`;
+  }
+  function renderVehicleDocumentPanel(vehicleId){
+    const isSaved=Boolean(vehicleId),canUpload=canManageDocuments()&&isSaved;
+    for(const type of ['OR','CR']){
+      const prefix=type.toLowerCase(),fileInput=$(`${prefix}File`),uploadButton=document.querySelector(`[data-upload-document="${type}"]`);
+      const status=$(`${prefix}DocStatus`),actions=$(`${prefix}DocActions`);
+      const doc=vehicleDocuments.find(d=>d.vehicle_id===vehicleId&&d.document_type===type);
+      if(fileInput)fileInput.disabled=!canUpload;
+      if(uploadButton)uploadButton.disabled=!canUpload;
+      if(!isSaved){status.textContent='Save the vehicle first to attach this document.';actions.innerHTML='';continue;}
+      if(doc){
+        status.textContent=`Uploaded: ${doc.file_name} · ${formatFileSize(doc.file_size)} · ${dateFmt((doc.uploaded_at||'').slice(0,10))}`;
+        actions.innerHTML=`<button type="button" class="table-action" data-document-action="view" data-document-type="${type}">View</button><button type="button" class="table-action" data-document-action="download" data-document-type="${type}">Download</button>`;
+      }else{status.textContent=`No ${type} uploaded yet.`;actions.innerHTML='';}
+    }
+    const message=$('documentMessage');
+    if(message)message.textContent=canManageDocuments()?'Choose a PDF, then select Upload / Replace.':'Viewer access: you can view and download documents, but cannot upload or replace them.';
+    if(message)message.className='message';
+  }
+  async function uploadVehicleDocument(type){
+    if(!canManageDocuments()){flash('Your account does not have permission to upload documents.',true);return;}
+    const vehicleId=$('vehicleId').value;
+    if(!vehicleId){flash('Save the vehicle before uploading its OR or CR.',true);return;}
+    const input=$(type.toLowerCase()+'File'),file=input?.files?.[0];
+    if(!file){flash(`Choose the ${type} PDF first.`,true);return;}
+    if(!file.name.toLowerCase().endsWith('.pdf')||(file.type&&file.type!=='application/pdf')){flash('Only PDF files are allowed.',true);return;}
+    if(file.size>MAX_DOCUMENT_SIZE){flash('The PDF must be 10 MB or smaller.',true);return;}
+    const path=`${vehicleId}/${type}.pdf`;
+    const button=document.querySelector(`[data-upload-document="${type}"]`);
+    if(button){button.disabled=true;button.textContent='Uploading…';}
+    try{
+      const {error:uploadError}=await db.storage.from(DOCUMENT_BUCKET).upload(path,file,{upsert:true,contentType:'application/pdf',cacheControl:'3600'});
+      if(uploadError)throw uploadError;
+      const {error:metaError}=await db.from('vehicle_documents').upsert({
+        vehicle_id:vehicleId,document_type:type,storage_path:path,file_name:file.name,file_size:file.size,uploaded_by:currentUser.id,uploaded_at:new Date().toISOString()
+      },{onConflict:'vehicle_id,document_type'});
+      if(metaError)throw metaError;
+      const {data,error:refreshError}=await db.from('vehicle_documents').select('*').eq('vehicle_id',vehicleId);
+      if(refreshError)throw refreshError;
+      vehicleDocuments=vehicleDocuments.filter(d=>d.vehicle_id!==vehicleId).concat(data||[]);
+      input.value='';renderVehicleDocumentPanel(vehicleId);flash(`${type} uploaded successfully.`);
+    }catch(error){flash(`Could not upload ${type}: ${error.message}`,true);}
+    finally{if(button){button.disabled=!canManageDocuments();button.textContent=`Upload / Replace ${type}`;}}
+  }
+  async function openVehicleDocument(type,action){
+    const vehicleId=$('vehicleId').value;
+    const doc=vehicleDocuments.find(d=>d.vehicle_id===vehicleId&&d.document_type===type);
+    if(!doc){flash(`${type} document was not found.`,true);return;}
+    // Open the tab immediately from the click so browser popup blockers do not block it.
+    const tab=window.open('about:blank','_blank');
+    if(!tab){flash('Your browser blocked the new tab. Allow pop-ups for this VMMS site and try again.',true);return;}
+    try{
+      const options=action==='download'?{download:doc.file_name}:undefined;
+      const {data,error}=await db.storage.from(DOCUMENT_BUCKET).createSignedUrl(doc.storage_path,60,options);
+      if(error)throw error;
+      if(!data?.signedUrl)throw new Error('Supabase did not return a signed URL.');
+      tab.opener=null;tab.location.href=data.signedUrl;
+    }catch(error){tab.close();flash(`Could not ${action} ${type}: ${error.message}`,true);}
+  }
+
   function openVehicle(v=null){
     $('vehicleForm').reset();$('vehicleId').value=v?.id||'';$('vehicleDialogTitle').textContent=v?'Edit vehicle':'Register vehicle';
     const map={vName:'vehicle_name',vPlate:'plate_number',vBrand:'brand',vModel:'model',vYear:'year',vAcquired:'date_acquired',vCost:'acquisition_cost',vMileage:'current_mileage',vStatus:'status',vLastPms:'last_pms_date',vNextPms:'next_pms_date',vInterval:'pms_interval_months',vRegNumber:'registration_number',vRegDate:'registration_date',vRegExpiry:'registration_expiration_date',vRegRenewal:'registration_renewal_date',vRemarks:'remarks'};
     Object.entries(map).forEach(([id,key])=>$(id).value=v?.[key]??(id==='vStatus'?'Operational':id==='vMileage'?'0':id==='vInterval'?'3':''));
     populateOfficeSelect();$('vOffice').value=v?.office_id||'';
+    renderVehicleDocumentPanel(v?.id||'');
     $('vehicleDialog').showModal();
   }
   async function saveVehicle(e){
@@ -189,6 +256,8 @@
       const openI=e.target.closest('[data-open-incident]');if(openI)openIncident();
       const close=e.target.closest('[data-close]');if(close)$(close.dataset.close).close();
       const edit=e.target.closest('[data-edit-vehicle]');if(edit){const v=vehicles.find(x=>x.id===edit.dataset.editVehicle);if(v)openVehicle(v);}
+      const upload=e.target.closest('[data-upload-document]');if(upload)uploadVehicleDocument(upload.dataset.uploadDocument);
+      const documentAction=e.target.closest('[data-document-action]');if(documentAction)openVehicleDocument(documentAction.dataset.documentType,documentAction.dataset.documentAction);
       const editI=e.target.closest('[data-edit-incident]');if(editI){const r=incidents.find(x=>x.id===editI.dataset.editIncident);if(r)openIncident(r);}
       const nav=e.target.closest('[data-go]');if(nav)go(nav.dataset.go);
     });
