@@ -50,6 +50,7 @@
         </div>
         <div class="content-grid"><article class="panel"><div class="panel-heading"><div><h3>Maintenance attention</h3><p class="muted">Vehicles with upcoming or overdue schedules</p></div><button class="text-btn" data-go="notifications">View all →</button></div><div id="dashboardAlerts" class="table-wrap"><p class="empty">Loading maintenance alerts…</p></div></article>
         <article class="panel"><div class="panel-heading"><div><h3>Recently added vehicles</h3><p class="muted">Latest inventory entries</p></div></div><div id="recentVehicles" class="recent-list"><p class="empty">Loading vehicles…</p></div></article></div>
+        <section class="office-section"><div class="section-toolbar"><div><h3>Ground Mobility by Office</h3><p class="muted">Vehicles grouped by their assigned office or unit.</p></div></div><div id="officeGroups" class="office-groups"><p class="empty">Loading office assignments…</p></div></section>
       </section>
 
       <section id="vehiclesPage" class="page hidden"><div class="section-toolbar"><div><h3>Vehicle inventory</h3><p class="muted">Register and maintain your fleet information.</p></div><button class="primary" data-open-vehicle>＋ Add vehicle</button></div><div class="panel"><div class="filter-row"><input id="vehicleSearch" type="search" placeholder="Search name, plate, brand or model…"><select id="vehicleStatusFilter"><option value="">All statuses</option><option>Operational</option><option>Under Maintenance</option><option>Non-operational</option></select></div><div id="vehicleTable" class="table-wrap"></div></div></section>
@@ -70,6 +71,7 @@
     <label>Year *<input id="vYear" type="number" min="1950" max="2100" required></label><label>Date acquired<input id="vAcquired" type="date"></label>
     <label>Acquisition cost (₱)<input id="vCost" type="number" min="0" step="0.01"></label><label>Current mileage (km)<input id="vMileage" type="number" min="0" step="1" value="0"></label>
     <label>Vehicle status<select id="vStatus"><option>Operational</option><option>Under Maintenance</option><option>Non-operational</option></select></label>
+    <label>Assigned office / unit *<select id="vOffice" required><option value="">Select office</option></select></label>
     <label>Last PMS date<input id="vLastPms" type="date"></label><label>Next PMS due date<input id="vNextPms" type="date"></label><label>PMS interval (months)<select id="vInterval"><option value="3">Every 3 months</option><option value="6">Every 6 months</option><option value="12">Every 12 months</option><option value="0">Set dates manually</option></select></label>
     <div class="form-section full">Vehicle registration details</div>
     <label>Registration number<input id="vRegNumber" placeholder="Registration / OR number"></label><label>Registration date<input id="vRegDate" type="date"></label>
