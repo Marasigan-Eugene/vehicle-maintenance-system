@@ -3,7 +3,7 @@
   const configured = cfg.SUPABASE_URL && !cfg.SUPABASE_URL.includes('YOUR-PROJECT') && cfg.SUPABASE_ANON_KEY && !cfg.SUPABASE_ANON_KEY.includes('YOUR_');
   const $ = id => document.getElementById(id);
   const today = new Date(); today.setHours(0,0,0,0);
-  let db = null, currentUser = null, profile = null, vehicles = [], records = [], notices = [], incidents = [];
+  let db = null, currentUser = null, profile = null, vehicles = [], records = [], notices = [], incidents = [], offices = [];
   const money = n => new Intl.NumberFormat('en-PH',{style:'currency',currency:'PHP',maximumFractionDigits:2}).format(Number(n||0));
   const dateFmt = d => d ? new Date(`${d}T00:00:00`).toLocaleDateString('en-PH',{year:'numeric',month:'short',day:'numeric'}) : '—';
   const esc = s => String(s ?? '').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -14,15 +14,16 @@
   function showAuth(){ $('appView').classList.add('hidden'); $('authView').classList.remove('hidden'); }
   async function loadProfile(){ const {data,error}=await db.from('profiles').select('*').eq('id',currentUser.id).single(); if(error) throw error; profile=data; }
   async function loadData(){
-    const [v,r,n,i]=await Promise.all([
+    const [v,r,n,i,o]=await Promise.all([
       db.from('vehicles').select('*').order('created_at',{ascending:false}),
       db.from('maintenance_records').select('*, vehicles(vehicle_name,plate_number)').order('service_date',{ascending:false}),
       db.from('notifications').select('*').order('created_at',{ascending:false}),
-      db.from('incident_records').select('*, vehicles(vehicle_name,plate_number)').order('incident_date',{ascending:false})
+      db.from('incident_records').select('*, vehicles(vehicle_name,plate_number)').order('incident_date',{ascending:false}),
+      db.from('offices').select('id,name').order('name',{ascending:true})
     ]);
-    if(v.error)throw v.error;if(r.error)throw r.error;if(n.error)throw n.error;
+    if(v.error)throw v.error;if(r.error)throw r.error;if(n.error)throw n.error;if(o.error)throw o.error;
     if(i.error && i.error.code!=='42P01')throw i.error;
-    vehicles=v.data||[];records=r.data||[];notices=n.data||[];incidents=i.data||[];renderAll();
+    vehicles=v.data||[];records=r.data||[];notices=n.data||[];incidents=i.data||[];offices=(o.data||[]).sort((a,b)=>Number((a.name.match(/\d+/)||[0])[0])-Number((b.name.match(/\d+/)||[0])[0]));renderAll();
   }
   function renderAll(){ renderDashboard();renderVehicles();renderMaintenance();renderIncidents();renderNotifications();populateVehicleSelect(); }
   function renderDashboard(){
@@ -31,8 +32,26 @@
     const alertVehicles=vehicles.filter(v=>dueState(v)).sort((a,b)=>dueState(a).days-dueState(b).days);
     $('dashboardAlerts').innerHTML=alertVehicles.length?table(['Vehicle','Next PMS','Reminder'],alertVehicles.slice(0,6).map(v=>[`${esc(v.vehicle_name)}<small>${esc(v.plate_number)}</small>`,dateFmt(v.next_pms_date),`<span class="pill ${dueState(v).kind}">${dueState(v).label}</span>`])):'<p class="empty">No upcoming maintenance within the next 30 days.</p>';
     $('recentVehicles').innerHTML=vehicles.length?vehicles.slice(0,5).map(v=>`<div class="recent-item"><div class="vehicle-icon">▣</div><div><strong>${esc(v.vehicle_name)}</strong><span>${esc(v.brand)} ${esc(v.model)} · ${esc(v.plate_number)}</span></div><span class="pill ${statusClass(v.status)}">${esc(v.status)}</span></div>`).join(''):'<p class="empty">No vehicles registered yet.</p>';
+    renderOfficeGroups();
     $('alertCount').textContent=notices.filter(n=>!n.is_read).length||vehicles.filter(v=>dueState(v)).length;
   }
+  function renderOfficeGroups(){
+    const host=$('officeGroups');
+    if(!host)return;
+    if(!offices.length){host.innerHTML='<p class="empty">No offices were found. Check the offices table in Supabase.</p>';return;}
+    const cards=offices.map(office=>{
+      const assigned=vehicles.filter(v=>v.office_id===office.id);
+      const operationalCount=assigned.filter(v=>v.status==='Operational').length;
+      const maintenanceCount=assigned.filter(v=>v.status==='Under Maintenance').length;
+      const nonOperationalCount=assigned.filter(v=>v.status==='Non-operational').length;
+      const rows=assigned.length?assigned.map(v=>`<div class="office-vehicle"><div class="office-vehicle-main"><strong>${esc(v.vehicle_name)}</strong><span>${esc(v.brand)} ${esc(v.model)} · ${esc(v.plate_number)}</span></div><span class="pill ${statusClass(v.status)}">${esc(v.status)}</span><button type="button" class="table-action" data-edit-vehicle="${v.id}">Edit</button></div>`).join(''):'<p class="office-empty">No vehicles assigned to this office yet.</p>';
+      return `<details class="office-card"><summary class="office-summary"><div class="office-title"><strong>${esc(office.name)}</strong><span>${assigned.length} vehicle${assigned.length===1?'':'s'}</span></div><div class="office-counts"><span class="office-count operational-count">${operationalCount} Operational</span><span class="office-count maintenance-count">${maintenanceCount} Under maintenance</span><span class="office-count inactive-count">${nonOperationalCount} Non-operational</span></div><span class="office-chevron" aria-hidden="true">⌄</span></summary><div class="office-vehicle-list">${rows}</div></details>`;
+    }).join('');
+    const unassigned=vehicles.filter(v=>!v.office_id);
+    const unassignedCard=unassigned.length?`<details class="office-card unassigned-card"><summary class="office-summary"><div class="office-title"><strong>Unassigned</strong><span>${unassigned.length} vehicle${unassigned.length===1?'':'s'}</span></div><div class="office-counts"><span class="office-count">Needs office assignment</span></div><span class="office-chevron" aria-hidden="true">⌄</span></summary><div class="office-vehicle-list">${unassigned.map(v=>`<div class="office-vehicle"><div class="office-vehicle-main"><strong>${esc(v.vehicle_name)}</strong><span>${esc(v.brand)} ${esc(v.model)} · ${esc(v.plate_number)}</span></div><span class="pill ${statusClass(v.status)}">${esc(v.status)}</span><button type="button" class="table-action" data-edit-vehicle="${v.id}">Assign office</button></div>`).join('')}</div></details>`:'';
+    host.innerHTML=cards+unassignedCard;
+  }
+
   function table(headers,rows){return `<table><thead><tr>${headers.map(h=>`<th>${h}</th>`).join('')}</tr></thead><tbody>${rows.map(row=>`<tr>${row.map(c=>`<td>${c}</td>`).join('')}</tr>`).join('')}</tbody></table>`;}
   function statusClass(s){return s==='Operational'?'success':s==='Under Maintenance'?'warning':'danger';}
   function renderVehicles(){
@@ -69,6 +88,14 @@
     const select=$('mVehicle'),incidentSelect=$('iVehicle'),old=select.value,oldI=incidentSelect.value;
     const options='<option value="">Select vehicle</option>'+vehicles.map(v=>`<option value="${v.id}">${esc(v.vehicle_name)} — ${esc(v.plate_number)}</option>`).join('');
     select.innerHTML=options;incidentSelect.innerHTML=options;if(old)select.value=old;if(oldI)incidentSelect.value=oldI;
+    populateOfficeSelect();
+  }
+  function populateOfficeSelect(){
+    const select=$('vOffice');
+    if(!select)return;
+    const selected=select.value;
+    select.innerHTML='<option value="">Select office</option>'+offices.map(o=>`<option value="${o.id}">${esc(o.name)}</option>`).join('');
+    if(selected)select.value=selected;
   }
   function go(page){
     document.querySelectorAll('.page').forEach(p=>p.classList.add('hidden'));$(`${page}Page`).classList.remove('hidden');
@@ -87,12 +114,13 @@
     $('vehicleForm').reset();$('vehicleId').value=v?.id||'';$('vehicleDialogTitle').textContent=v?'Edit vehicle':'Register vehicle';
     const map={vName:'vehicle_name',vPlate:'plate_number',vBrand:'brand',vModel:'model',vYear:'year',vAcquired:'date_acquired',vCost:'acquisition_cost',vMileage:'current_mileage',vStatus:'status',vLastPms:'last_pms_date',vNextPms:'next_pms_date',vInterval:'pms_interval_months',vRegNumber:'registration_number',vRegDate:'registration_date',vRegExpiry:'registration_expiration_date',vRegRenewal:'registration_renewal_date',vRemarks:'remarks'};
     Object.entries(map).forEach(([id,key])=>$(id).value=v?.[key]??(id==='vStatus'?'Operational':id==='vMileage'?'0':id==='vInterval'?'3':''));
+    populateOfficeSelect();$('vOffice').value=v?.office_id||'';
     $('vehicleDialog').showModal();
   }
   async function saveVehicle(e){
     e.preventDefault();const id=$('vehicleId').value,lastPms=$('vLastPms').value||null,interval=Number($('vInterval').value);let nextPms=$('vNextPms').value||null;
     if(!nextPms&&lastPms&&interval>0){const d=new Date(`${lastPms}T00:00:00`);d.setMonth(d.getMonth()+interval);nextPms=[d.getFullYear(),String(d.getMonth()+1).padStart(2,'0'),String(d.getDate()).padStart(2,'0')].join('-');}
-    const payload={vehicle_name:$('vName').value.trim(),plate_number:$('vPlate').value.trim().toUpperCase(),brand:$('vBrand').value.trim(),model:$('vModel').value.trim(),year:Number($('vYear').value),date_acquired:$('vAcquired').value||null,acquisition_cost:Number($('vCost').value||0),current_mileage:Number($('vMileage').value||0),status:$('vStatus').value,last_pms_date:lastPms,next_pms_date:nextPms,pms_interval_months:interval,registration_number:$('vRegNumber').value.trim()||null,registration_date:$('vRegDate').value||null,registration_expiration_date:$('vRegExpiry').value||null,registration_renewal_date:$('vRegRenewal').value||null,remarks:$('vRemarks').value.trim()};
+    const payload={vehicle_name:$('vName').value.trim(),plate_number:$('vPlate').value.trim().toUpperCase(),brand:$('vBrand').value.trim(),model:$('vModel').value.trim(),year:Number($('vYear').value),date_acquired:$('vAcquired').value||null,acquisition_cost:Number($('vCost').value||0),current_mileage:Number($('vMileage').value||0),status:$('vStatus').value,office_id:$('vOffice').value||null,last_pms_date:lastPms,next_pms_date:nextPms,pms_interval_months:interval,registration_number:$('vRegNumber').value.trim()||null,registration_date:$('vRegDate').value||null,registration_expiration_date:$('vRegExpiry').value||null,registration_renewal_date:$('vRegRenewal').value||null,remarks:$('vRemarks').value.trim()};
     const query=id?db.from('vehicles').update(payload).eq('id',id):db.from('vehicles').insert({...payload,created_by:currentUser.id});
     const {error}=await query;if(error){flash(error.message,true);return;}$('vehicleDialog').close();flash(id?'Vehicle updated.':'Vehicle registered.');await loadData();
   }
